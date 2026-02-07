@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+
+<!-- LOCK ZOOM -->
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<title>Blackshark Repo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box;font-family:Inter,sans-serif}
+html,body{
+ margin:0;
+ height:100%;
+ overflow:hidden;
+ background:#000;
+ color:#c9d1d9;
+}
+
+/* BACKGROUND VIDEO */
+#bgVideo{
+ position:fixed;
+ inset:0;
+ width:100%;
+ height:100%;
+ object-fit:cover;
+ z-index:-2;
+}
+.overlay{
+ position:fixed;
+ inset:0;
+ background:rgba(0,0,0,.78);
+ z-index:-1;
+}
+
+/* HEADER */
+header{
+ text-align:center;
+ padding:40px 20px;
+}
+.logo{
+ width:90px;
+ margin-bottom:12px;
+}
+header p{color:#8b949e}
+
+/* LAYOUT */
+.container{
+ max-width:1000px;
+ margin:auto;
+ padding:20px;
+}
+.card{
+ background:#161b22;
+ border:1px solid #30363d;
+ border-radius:16px;
+ padding:20px;
+}
+
+/* FORM */
+label{font-size:14px;color:#8b949e}
+input{
+ width:100%;
+ padding:12px;
+ background:#0d1117;
+ border:1px solid #30363d;
+ border-radius:10px;
+ color:white;
+ margin-top:6px;
+}
+button{
+ padding:10px 16px;
+ border:none;
+ border-radius:10px;
+ background:#1f6feb;
+ color:white;
+ font-weight:600;
+ cursor:pointer;
+}
+
+/* REPO LIST */
+.repo-list{
+ display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+ gap:16px;
+ margin-top:20px;
+}
+.repo{
+ background:#161b22;
+ border:1px solid #30363d;
+ border-radius:14px;
+ padding:14px;
+}
+.repo h4{margin:0}
+.repo p{
+ font-size:13px;
+ color:#8b949e;
+ margin:6px 0 10px;
+}
+
+/* NOTIFICATION */
+.notif{
+ position:fixed;
+ bottom:20px;
+ right:20px;
+ background:#161b22;
+ border:1px solid #30363d;
+ padding:12px 16px;
+ border-radius:12px;
+ z-index:99;
+}
+
+/* HELP */
+.help-btn{
+ position:fixed;
+ top:20px;
+ right:20px;
+ background:#238636;
+ width:44px;
+ height:44px;
+ border-radius:50%;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ font-weight:bold;
+ cursor:pointer;
+ z-index:50;
+}
+.help{
+ position:fixed;
+ inset:0;
+ background:rgba(0,0,0,.85);
+ display:none;
+ align-items:center;
+ justify-content:center;
+ z-index:100;
+}
+.help.show{display:flex}
+.help-box{
+ background:#161b22;
+ border:1px solid #30363d;
+ border-radius:16px;
+ padding:20px;
+ max-width:520px;
+}
+.help-box p{font-size:14px;color:#8b949e}
+</style>
+</head>
+
+<body>
+<video autoplay muted loop id="bgVideo">
+ <source src="bg.mp4" type="video/mp4">
+</video>
+<div class="overlay"></div>
+
+<header>
+ <img src="logo.jpg" class="logo">
+ <h1>Blackshark Repo</h1>
+ <p>Private & Public GitHub Repository</p>
+</header>
+
+<div class="container">
+ <div class="card">
+  <label>GitHub Access Token</label>
+  <input id="token"
+   type="password"
+   placeholder="••••••••••••••••"
+   oncopy="return false"
+   oncut="return false">
+  <br><br>
+  <button onclick="login()">🔐 Login</button>
+ </div>
+
+ <div id="repos" class="repo-list"></div>
+</div>
+
+<!-- HELP -->
+<div class="help-btn" onclick="toggleHelp()">?</div>
+<div class="help" id="help">
+ <div class="help-box">
+  <h3>❓ Bantuan</h3>
+
+  <p><b>Apa itu Access Token?</b><br>
+  Token adalah kunci aman untuk mengakses repository tanpa password.</p>
+
+  <p><b>Cara membuat token:</b><br>
+  GitHub → Settings → Developer settings →  
+  Personal access tokens → Generate new token (classic) →  
+  Centang <b>repo</b></p>
+
+  <p><b>Keamanan:</b><br>
+  Token hanya dipakai di browser Anda dan tidak disimpan.</p>
+
+  <button onclick="toggleHelp()">❌ Tutup</button>
+ </div>
+</div>
+
+<script>
+let TOKEN="";
+
+function notify(msg){
+ const n=document.createElement("div");
+ n.className="notif";
+ n.innerText=msg;
+ document.body.appendChild(n);
+ setTimeout(()=>n.remove(),3000);
+}
+
+function toggleHelp(){
+ document.getElementById("help").classList.toggle("show");
+}
+
+async function login(){
+ TOKEN=document.getElementById("token").value.trim();
+ if(!TOKEN) return notify("Token kosong");
+
+ notify("Mengambil repository...");
+ const res=await fetch(
+  "https://api.github.com/user/repos?per_page=100",
+  {headers:{Authorization:`token ${TOKEN}`}}
+ );
+
+ if(!res.ok) return notify("Token tidak valid");
+
+ const data=await res.json();
+ renderRepos(data);
+ notify("Login berhasil");
+}
+
+function renderRepos(repos){
+ const box=document.getElementById("repos");
+ box.innerHTML="";
+ repos.forEach(r=>{
+  box.innerHTML+=`
+   <div class="repo">
+    <h4>${r.name}</h4>
+    <p>${r.private?"🔒 Private":"🌍 Public"}</p>
+    <button onclick="downloadRepo('${r.full_name}')">
+     ⬇ Download ZIP
+    </button>
+   </div>`;
+ });
+}
+
+function downloadRepo(full){
+ fetch(`https://api.github.com/repos/${full}/zipball`,{
+  headers:{Authorization:`token ${TOKEN}`}
+ })
+ .then(r=>r.blob())
+ .then(b=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(b);
+  a.download=full.replace("/","_")+".zip";
+  a.click();
+  notify("Download dimulai");
+ });
+}
+</script>
+</body>
+</html>
